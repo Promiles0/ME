@@ -1,0 +1,15 @@
+# Iradukunda Aroi Serge (Aroi)
+
+> Web and software developer in Kigali, Rwanda. Builds full-stack products with React, TypeScript, Supabase/PostgreSQL and Cloudflare Workers. Software development intern at Alpha Computer; Advanced Diploma in IT student at Saint Joseph Institute. Open to freelance and full-time roles.
+
+- Email: serge@todo.rw
+- GitHub: https://github.com/Promiles0
+- Portfolio: https://aroi-me.onrender.com/
+
+## Selected projects
+- Blue-tech: full-stack e-commerce on React and a single Supabase edge function API. https://blue-tech.onrender.com
+- ArovaForex: forecasts, signals and education platform for traders.
+- Arova, Hubert Fitness Forge, San Brothers Core, LifeVault: see the portfolio for details.
+
+## Languages
+English, German, Kinyarwanda

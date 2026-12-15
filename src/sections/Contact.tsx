@@ -1,5 +1,11 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
-import { ArrowUpRight, Check, Download, Loader2 } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Check, Download, Loader2, Sparkles } from 'lucide-react'
+import { track } from '../lib/analytics'
+import { useT } from '../lib/i18n'
+import { openAsk } from '../components/AskPanel'
+
+/** Booking page (Cal.com, Calendly, Google appointment link). Without one, the button opens a prefilled email. */
+const BOOKING_URL = (import.meta.env.VITE_BOOKING_URL as string | undefined) ?? ''
 import { downloadCV } from '../lib/cv'
 import { profile } from '../data/profile'
 import { apiFetch, hasApi, TURNSTILE_SITE_KEY } from '../lib/api'
@@ -21,6 +27,7 @@ export default function Contact() {
   const [error, setError] = useState('')
   const [token, setToken] = useState('')
   const [cvBusy, setCvBusy] = useState(false)
+  const t = useT()
   const turnstile = useRef<TurnstileHandle>(null)
   const onToken = useCallback((t: string) => setToken(t), [])
 
@@ -116,11 +123,25 @@ export default function Contact() {
               </Magnetic>
             </Reveal>
 
-            <Reveal delay={0.18} className="mt-8">
+            <Reveal delay={0.18} className="mt-8 flex flex-wrap gap-3">
+              <a
+                href={BOOKING_URL || `mailto:${profile.email}?subject=${encodeURIComponent('Booking a call')}&body=${encodeURIComponent('Hi Aroi, I would like to book a 20-minute call. Times that work for me (with time zone):\n\n')}`}
+                target={BOOKING_URL ? '_blank' : undefined}
+                rel="noreferrer"
+                onClick={() => track('book')}
+                data-cursor="Book"
+                className="group inline-flex items-center gap-3 rounded-full border border-ink/30 bg-paper/40 py-3 pl-6 pr-3 text-sm font-semibold transition-colors hover:bg-ink hover:text-cream"
+              >
+                {t('Book a call')}
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-cream group-hover:bg-cream group-hover:text-ink">
+                  <CalendarDays className="h-4 w-4" />
+                </span>
+              </a>
               <button
                 type="button"
                 onClick={async () => {
                   setCvBusy(true)
+                  track('cv')
                   try {
                     await downloadCV()
                   } finally {
@@ -130,9 +151,20 @@ export default function Contact() {
                 data-cursor="Save"
                 className="group inline-flex items-center gap-3 rounded-full border border-ink/30 bg-paper/40 py-3 pl-6 pr-3 text-sm font-semibold transition-colors hover:bg-ink hover:text-cream"
               >
-                Download my CV
+                {t('Download my CV')}
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-cream transition-transform duration-500 group-hover:translate-y-0.5 group-hover:bg-cream group-hover:text-ink">
                   {cvBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openAsk()}
+                data-cursor="Ask"
+                className="group inline-flex items-center gap-3 rounded-full border border-ink/30 bg-paper/40 py-3 pl-6 pr-3 text-sm font-semibold transition-colors hover:bg-ink hover:text-cream"
+              >
+                {t('Ask about me')}
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-cream group-hover:bg-cream group-hover:text-ink">
+                  <Sparkles className="h-4 w-4" />
                 </span>
               </button>
             </Reveal>

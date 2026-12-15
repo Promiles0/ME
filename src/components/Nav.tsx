@@ -5,6 +5,10 @@ import { useLenis } from './SmoothScroll'
 import Scramble from './Scramble'
 import { openPalette } from './CommandPalette'
 import { PresenceCount } from './LiveCursors'
+import { Moon, Sun } from 'lucide-react'
+import { theme, toggleTheme } from '../lib/theme'
+import { lang, LANGS, useT } from '../lib/i18n'
+import { useStatus } from '../lib/status'
 
 const links = [
   { href: '#about', label: 'About' },
@@ -37,6 +41,10 @@ export default function Nav() {
   const [dark, setDark] = useState(false)
   const time = useLocalTime(profile.timeZone)
   const lenis = useLenis()
+  const t = useT()
+  const mode = theme.use()
+  const l = lang.use()
+  const status = useStatus()
 
   useEffect(() => {
     let last = window.scrollY
@@ -109,23 +117,59 @@ export default function Nav() {
               dark ? 'border-cream/15 bg-ink/40' : 'border-ink/10 bg-paper/40'
             }`}
           >
-            {links.map((l) => (
-              <li key={l.href}>
+            {links.map((lk) => (
+              <li key={lk.href}>
                 <a
-                  href={l.href}
-                  onClick={(e) => { e.preventDefault(); go(l.href) }}
+                  href={lk.href}
+                  onClick={(e) => { e.preventDefault(); go(lk.href) }}
                   className={`block rounded-full px-4 py-2 text-[13px] font-semibold tracking-tight transition-colors ${
                     dark ? 'hover:bg-cream hover:text-ink' : 'hover:bg-ink hover:text-cream'
                   }`}
                 >
-                  <Scramble text={l.label} />
+                  <Scramble text={t(lk.label)} />
                 </a>
               </li>
             ))}
           </ul>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 md:gap-3">
+            {status.available && (
+              <button
+                type="button"
+                onClick={() => go('#contact')}
+                title={status.note}
+                className={`hidden items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold xl:flex ${dark ? 'border-cream/20' : 'border-ink/15'}`}
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#5fbf74] opacity-70" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#5fbf74]" />
+                </span>
+                {t('Open to work')}
+              </button>
+            )}
             <PresenceCount dark={dark && !open} />
+            <div className={`hidden items-center rounded-full border p-0.5 text-[10px] font-bold sm:flex ${dark ? 'border-cream/20' : 'border-ink/15'}`} role="group" aria-label="Language">
+              {LANGS.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  aria-pressed={l === x.id}
+                  onClick={() => lang.set(x.id)}
+                  className={`rounded-full px-2 py-1 transition-colors ${l === x.id ? (dark ? 'bg-cream text-ink' : 'bg-ink text-cream') : 'opacity-60 hover:opacity-100'}`}
+                >
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={(e) => toggleTheme(e.clientX, e.clientY)}
+              aria-label={mode === 'night' ? 'Switch to day theme' : 'Switch to night theme'}
+              data-cursor={mode === 'night' ? 'Day' : 'Night'}
+              className={`grid h-9 w-9 place-items-center rounded-full border transition-colors ${dark ? 'border-cream/20 hover:bg-cream hover:text-ink' : 'border-ink/15 hover:bg-ink hover:text-cream'}`}
+            >
+              {mode === 'night' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
             <button
               type="button"
               onClick={openPalette}
@@ -134,7 +178,7 @@ export default function Nav() {
                 dark ? 'border-cream/20 hover:bg-cream hover:text-ink' : 'border-ink/15 hover:bg-ink hover:text-cream'
               }`}
             >
-              Search
+              {t('Search')}
               <kbd className="rounded border border-current px-1 text-[10px] opacity-60">Ctrl K</kbd>
             </button>
             <p className="hidden text-right text-[11px] leading-tight md:block">
@@ -172,19 +216,19 @@ export default function Nav() {
           >
             <div className="stripe bg-cream/10" />
             <ul className="relative space-y-2">
-              {links.map((l, i) => (
+              {links.map((lk, i) => (
                 <motion.li
-                  key={l.href}
+                  key={lk.href}
                   initial={{ opacity: 0, y: 24 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.15 + i * 0.06, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <a
-                    href={l.href}
-                    onClick={(e) => { e.preventDefault(); go(l.href) }}
+                    href={lk.href}
+                    onClick={(e) => { e.preventDefault(); go(lk.href) }}
                     className="display block text-[clamp(3rem,14vw,6rem)] hover:text-sage"
                   >
-                    {l.label}
+                    {t(lk.label)}
                   </a>
                 </motion.li>
               ))}

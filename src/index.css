@@ -206,3 +206,21 @@ body {
     display: none;
   }
 }
+
+/* Night theme: the palette flips. Light sections go dark olive, ink sections go paper. */
+html.night {
+  --color-sage: #262722;
+  --color-sage-deep: #9a9d90;
+  --color-sage-soft: #30312b;
+  --color-cream: #1c1c18;
+  --color-cream-soft: #23231e;
+  --color-paper: #2a2a24;
+  --color-ink: #eadcc6;
+  --color-ink-soft: #d9c9b0;
+  color-scheme: dark;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

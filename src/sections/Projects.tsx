@@ -1,63 +1,63 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, MonitorPlay } from 'lucide-react'
 import { projects as localProjects, type Project } from '../data/projects'
 import { loadProjects } from '../lib/projects'
-import { gsap, ScrollTrigger, useMediaQuery, useReducedMotion } from '../lib/motion'
+import { gsap, ScrollTrigger, useReducedMotion } from '../lib/motion'
 import SectionHeading from '../components/SectionHeading'
 import Reveal from '../components/Reveal'
 import DeviceMockup from '../components/DeviceMockup'
 import ProjectModal from '../components/ProjectModal'
+import LivePreview from '../components/LivePreview'
 import Magnetic from '../components/Magnetic'
 import Scramble from '../components/Scramble'
 import { GithubIcon } from '../components/icons'
+import { track } from '../lib/analytics'
+import { useT } from '../lib/i18n'
 
 /**
- * Projects.
- * 1. Featured: the laptop sticks while the demo video scrubs with the scroll
- *    wheel, so the visitor drives the product (desktop; autoplay on phones).
- * 2. Rail: the other projects sit on a horizontal track that is pinned and
- *    slides sideways as you scroll, with a 02 / 06 counter (desktop; a plain
- *    vertical stack on phones).
+ * Projects as a stack of cards. Each project is a full-screen card that sticks
+ * to the top; the next one slides up over it while the one underneath shrinks
+ * back and dims. Scrolling only ever goes down, so nothing fights the wheel.
+ * Live sites never load inside the page: "Live preview" opens them in a
+ * full-screen browser frame where scrolling inside is expected.
  */
 
-type ActionsProps = { p: Project; onOpen: (p: Project, from: HTMLElement) => void }
+type ActionsProps = { p: Project; onOpen: (p: Project, from: HTMLElement) => void; onLive: (p: Project) => void }
 
-function Actions({ p, onOpen }: ActionsProps) {
+function Actions({ p, onOpen, onLive }: ActionsProps) {
+  const t = useT()
+  const pill = 'inline-flex items-center gap-2 rounded-full border border-cream/30 px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-cream hover:text-ink'
   return (
-    <div className="mt-8 flex flex-wrap gap-3">
+    <div className="mt-7 flex flex-wrap gap-3">
       <Magnetic>
         <button
           type="button"
           data-cursor="Open"
           onClick={(e) => onOpen(p, e.currentTarget)}
-          className="rounded-full bg-cream px-6 py-3 text-sm font-semibold text-ink transition-transform hover:scale-[1.03]"
+          className="rounded-full bg-cream px-6 py-2.5 text-sm font-semibold text-ink transition-transform hover:scale-[1.03]"
         >
-          Case notes
+          {t('Case notes')}
         </button>
       </Magnetic>
+      {p.demoUrl && p.embeddable && (
+        <Magnetic>
+          <button type="button" data-cursor="Preview" onClick={() => onLive(p)} className={pill}>
+            <MonitorPlay className="h-4 w-4" /> {t('Live preview')}
+          </button>
+        </Magnetic>
+      )}
       {p.demoUrl && (
         <Magnetic>
-          <a
-            href={p.demoUrl}
-            target="_blank"
-            rel="noreferrer"
-            data-cursor="Visit"
-            className="group inline-flex items-center gap-2 rounded-full border border-cream/30 px-6 py-3 text-sm font-semibold hover:bg-cream hover:text-ink"
-          >
-            Live demo
-            <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          <a href={p.demoUrl} target="_blank" rel="noreferrer" data-cursor="Visit" onClick={() => track('demo', p.slug)} className={`group ${pill}`}>
+            {t('Visit site')}
+            <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </a>
         </Magnetic>
       )}
       {p.repoUrl && (
         <Magnetic>
-          <a
-            href={p.repoUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-full border border-cream/30 px-6 py-3 text-sm font-semibold hover:bg-cream hover:text-ink"
-          >
-            <GithubIcon className="h-4 w-4" /> Source
+          <a href={p.repoUrl} target="_blank" rel="noreferrer" className={pill}>
+            <GithubIcon className="h-4 w-4" /> {t('Source')}
           </a>
         </Magnetic>
       )}
@@ -65,37 +65,14 @@ function Actions({ p, onOpen }: ActionsProps) {
   )
 }
 
-function Tech({ p }: { p: Project }) {
-  return (
-    <ul className="mt-6 flex flex-wrap gap-2">
-      {p.tech.map((t) => (
-        <li key={t} className="rounded-full border border-cream/20 px-3 py-1 text-xs font-semibold">
-          {t}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 export default function Projects() {
   const [list, setList] = useState<Project[]>(localProjects)
   const [open, setOpen] = useState<Project | null>(null)
   const [origin, setOrigin] = useState<DOMRect | null>(null)
-
-  // Open a case study growing out of the laptop screen next to the button.
-  const openFrom = useCallback((p: Project, from: HTMLElement | null) => {
-    const screen = from?.closest('[data-case]')?.querySelector('.aspect-video') ?? null
-    setOrigin(screen ? screen.getBoundingClientRect() : null)
-    setOpen(p)
-  }, [])
+  const [live, setLive] = useState<Project | null>(null)
   const [index, setIndex] = useState(0)
   const reduced = useReducedMotion()
-  const desktop = useMediaQuery('(min-width: 768px)')
-
-  const featuredWrap = useRef<HTMLDivElement>(null)
-  const video = useRef<HTMLVideoElement | null>(null)
-  const railWrap = useRef<HTMLDivElement>(null)
-  const track = useRef<HTMLDivElement>(null)
+  const stack = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let alive = true
@@ -105,75 +82,50 @@ export default function Projects() {
     }
   }, [])
 
-  const close = useCallback(() => setOpen(null), [])
   const ordered = [...list].sort((a, b) => Number(b.featured) - Number(a.featured) || a.order - b.order)
+
+  const openFrom = useCallback((p: Project, from: HTMLElement | null) => {
+    const screen = from?.closest('[data-case]')?.querySelector('.aspect-video') ?? null
+    setOrigin(screen ? screen.getBoundingClientRect() : null)
+    setOpen(p)
+    track('case', p.slug)
+  }, [])
+  const openLive = useCallback((p: Project) => {
+    setLive(p)
+    track('preview', p.slug)
+  }, [])
+  const close = useCallback(() => setOpen(null), [])
   const nextOf = (p: Project | null) => (p ? ordered[(ordered.indexOf(p) + 1) % ordered.length] : null)
 
-  // The command palette asks for a project by slug.
   useEffect(() => {
     const onOpen = (e: Event) => {
-      const slug = (e as CustomEvent<string>).detail
-      const p = list.find((x) => x.slug === slug)
+      const p = list.find((x) => x.slug === (e as CustomEvent<string>).detail)
       if (p) openFrom(p, null)
     }
     window.addEventListener('open-project', onOpen)
     return () => window.removeEventListener('open-project', onOpen)
   }, [list, openFrom])
-  const onVideo = useCallback((v: HTMLVideoElement | null) => {
-    video.current = v
-  }, [])
 
-  const featured = list.find((p) => p.featured) ?? list[0]
-  const rest = list.filter((p) => p !== featured).sort((a, b) => a.order - b.order)
-
-  // Desktop choreography: scrubbed video + pinned horizontal rail.
+  // Each card shrinks and dims as the next one slides over it.
   useEffect(() => {
-    if (reduced) return
-    const mm = gsap.matchMedia()
-    mm.add('(min-width: 768px)', () => {
-      // 1. Video scrub, throttled to one seek per frame.
-      let seekPending = false
-      let seekTo = 0
-      ScrollTrigger.create({
-        trigger: featuredWrap.current,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: true,
-        onUpdate: (self) => {
-          seekTo = self.progress
-          if (seekPending) return
-          seekPending = true
-          requestAnimationFrame(() => {
-            seekPending = false
-            const v = video.current
-            if (v && v.duration) v.currentTime = seekTo * v.duration
-          })
-        },
+    const root = stack.current
+    if (!root) return
+    const slots = [...root.querySelectorAll<HTMLElement>('[data-slot]')]
+    const ctx = gsap.context(() => {
+      slots.forEach((slot, i) => {
+        ScrollTrigger.create({ trigger: slot, start: 'top center', end: 'bottom center', onToggle: (s) => s.isActive && setIndex(i) })
+        const next = slots[i + 1]
+        if (!next || reduced) return
+        const card = slot.querySelector('[data-card]')
+        const shade = slot.querySelector('[data-shade]')
+        const tl = gsap.timeline({ scrollTrigger: { trigger: next, start: 'top bottom', end: 'top top', scrub: true } })
+        tl.to(card, { scale: 0.9, y: -30, ease: 'none' }, 0).to(shade, { opacity: 0.65, ease: 'none' }, 0)
       })
+    }, root)
+    return () => ctx.revert()
+  }, [ordered.length, reduced])
 
-      // 2. Horizontal rail.
-      const t = track.current
-      const wrap = railWrap.current
-      if (!t || !wrap) return
-      const distance = () => t.scrollWidth - window.innerWidth
-      gsap.to(t, {
-        x: () => -distance(),
-        ease: 'none',
-        scrollTrigger: {
-          trigger: wrap,
-          start: 'top top',
-          end: () => `+=${distance()}`,
-          pin: true,
-          scrub: 0.8,
-          invalidateOnRefresh: true,
-          anticipatePin: 1,
-          onUpdate: (self) => setIndex(Math.min(rest.length - 1, Math.round(self.progress * (rest.length - 1)))),
-        },
-      })
-      ScrollTrigger.refresh()
-    })
-    return () => mm.revert()
-  }, [reduced, rest.length])
+  const total = ordered.length
 
   return (
     <section id="projects" data-nav-theme="dark" className="relative overflow-clip bg-ink text-cream on-ink">
@@ -182,97 +134,54 @@ export default function Projects() {
       <div className="relative mx-auto max-w-[88rem] px-6 pt-28 md:px-10 md:pt-40">
         <SectionHeading index="04" eyebrow="Selected work" title="Things I" outline="have shipped" />
         <Reveal>
-          <p className="mt-6 hidden max-w-md text-sm opacity-70 md:block">Scroll to drive the demo, keep scrolling to slide along the shelf.</p>
+          <p className="mt-6 max-w-md text-sm opacity-70">Keep scrolling: each project slides in over the last.</p>
         </Reveal>
       </div>
 
-      {/* Featured: sticky laptop, video scrubbed by scroll on desktop */}
-      {featured && (
-        <div ref={featuredWrap} className="relative mt-16 md:mt-10 md:h-[220vh]">
-          <div data-case className="md:sticky md:top-0 md:flex md:h-screen md:items-center">
-            <div className="mx-auto grid w-full max-w-[88rem] items-center gap-12 px-6 md:grid-cols-12 md:px-10">
-              <Reveal className="md:order-2 md:col-span-7">
-                <DeviceMockup
-                  video={featured.video}
-                  poster={featured.image}
-                  image={featured.image}
-                  alt={`${featured.title} demo`}
-                  onVideo={featured.video && !reduced && desktop ? onVideo : undefined}
-                />
-              </Reveal>
-              <div className="md:order-1 md:col-span-5" data-scramble>
-                <Reveal>
-                  <p className="eyebrow flex items-center gap-3 opacity-70">
-                    <span className="font-display text-base tracking-normal">01</span>
-                    <span className="h-px w-8 bg-current opacity-50" />
-                    Featured · {featured.year}
-                  </p>
-                </Reveal>
-                <Reveal delay={0.05}>
-                  <h3 className="display mt-3 text-5xl md:text-6xl lg:text-7xl">
-                    <Scramble text={featured.title} onView />
-                  </h3>
-                </Reveal>
-                <Reveal delay={0.1}>
-                  <p className="mt-3 text-lg font-semibold text-sage">{featured.tagline}</p>
-                  <p className="mt-5 max-w-lg text-base leading-relaxed opacity-85 md:text-lg">{featured.summary}</p>
-                </Reveal>
-                <Reveal delay={0.15}>
-                  <Tech p={featured} />
-                  <Actions p={featured} onOpen={openFrom} />
-                </Reveal>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Rail: pinned horizontal track on desktop, vertical stack on phones */}
-      <div ref={railWrap} className="relative mt-28 md:mt-0 md:h-screen md:overflow-hidden">
-        <div ref={track} className="md:flex md:h-full md:items-center md:will-change-transform">
-          {rest.map((p, i) => (
+      <div ref={stack} className="relative mt-14 pb-[10vh]">
+        {ordered.map((p, i) => (
+          <div key={p.slug} data-slot className="sticky top-0 flex min-h-screen items-center px-3 py-6 md:h-screen md:px-6 md:py-8">
             <article
+              data-card
               data-case
-              key={p.slug}
-              className="mx-auto grid w-full max-w-[88rem] items-center gap-12 px-6 pb-28 md:w-screen md:max-w-none md:shrink-0 md:grid-cols-12 md:px-10 md:pb-0 lg:px-24"
               aria-label={p.title}
+              className={`relative mx-auto grid w-full max-w-[88rem] origin-top ${i % 2 ? 'bg-ink-soft' : 'bg-ink'} items-center gap-10 overflow-hidden rounded-[2rem] border border-cream/10 p-6 shadow-[0_-30px_80px_-30px_rgba(0,0,0,0.7)] md:grid-cols-12 md:gap-12 md:p-12`}
             >
-              <Reveal className={`md:col-span-7 ${i % 2 ? 'md:order-1' : 'md:order-2'}`}>
-                <DeviceMockup video={p.video} poster={p.image} image={p.image} alt={`${p.title} preview`} liveUrl={p.embeddable && p.demoUrl && !reduced ? p.demoUrl : undefined} />
-              </Reveal>
-              <div className={`md:col-span-5 ${i % 2 ? 'md:order-2 md:pl-6' : 'md:order-1'}`} data-scramble>
-                <Reveal>
-                  <p className="eyebrow flex items-center gap-3 opacity-70">
-                    <span className="font-display text-base tracking-normal">{String(i + 2).padStart(2, '0')}</span>
-                    <span className="h-px w-8 bg-current opacity-50" />
-                    Project · {p.year}
-                  </p>
-                </Reveal>
-                <Reveal delay={0.05}>
-                  <h3 className="display mt-3 text-5xl md:text-6xl lg:text-7xl">
-                    <Scramble text={p.title} onView />
-                  </h3>
-                </Reveal>
-                <Reveal delay={0.1}>
-                  <p className="mt-3 text-lg font-semibold text-sage">{p.tagline}</p>
-                  <p className="mt-5 max-w-lg text-base leading-relaxed opacity-85 md:text-lg">{p.summary}</p>
-                </Reveal>
-                <Reveal delay={0.15}>
-                  <Tech p={p} />
-                  <Actions p={p} onOpen={openFrom} />
-                </Reveal>
+              <div className="md:col-span-7 md:order-2">
+                <DeviceMockup video={p.video} poster={p.image} image={p.image} alt={`${p.title} preview`} />
               </div>
+              <div className="md:col-span-5 md:order-1" data-scramble>
+                <p className="eyebrow flex items-center gap-3 opacity-70">
+                  <span className="font-display text-base tracking-normal">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="h-px w-8 bg-current opacity-50" />
+                  {p.featured ? 'Featured' : 'Project'} · {p.year}
+                </p>
+                <h3 className="display mt-3 text-5xl md:text-6xl lg:text-7xl">
+                  <Scramble text={p.title} onView />
+                </h3>
+                <p className="mt-3 text-lg font-semibold text-sage">{p.tagline}</p>
+                <p className="mt-4 max-w-lg text-base leading-relaxed opacity-85">{p.summary}</p>
+                <ul className="mt-5 flex flex-wrap gap-2">
+                  {p.tech.map((t) => (
+                    <li key={t} className="rounded-full border border-cream/20 px-3 py-1 text-xs font-semibold">
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+                <Actions p={p} onOpen={openFrom} onLive={openLive} />
+              </div>
+              <div data-shade className="pointer-events-none absolute inset-0 bg-black opacity-0" aria-hidden />
             </article>
-          ))}
-        </div>
+          </div>
+        ))}
 
-        {/* Counter + progress (desktop) */}
-        <div className="pointer-events-none absolute bottom-8 left-0 right-0 hidden items-center justify-between px-10 md:flex lg:px-24" aria-hidden>
-          <p className="font-display text-3xl tabular-nums">
-            {String(index + 2).padStart(2, '0')} <span className="text-cream/40">/ {String(rest.length + 1).padStart(2, '0')}</span>
+        {/* Counter + progress */}
+        <div className="pointer-events-none sticky bottom-6 z-10 mx-auto hidden max-w-[88rem] items-center justify-end gap-6 px-10 md:flex" aria-hidden>
+          <p className="font-display text-2xl tabular-nums">
+            {String(index + 1).padStart(2, '0')} <span className="text-cream/40">/ {String(total).padStart(2, '0')}</span>
           </p>
-          <div className="h-px w-48 bg-cream/20">
-            <div className="h-full bg-cream transition-[width] duration-300" style={{ width: `${((index + 1) / rest.length) * 100}%` }} />
+          <div className="h-px w-40 bg-cream/20">
+            <div className="h-full bg-cream transition-[width] duration-300" style={{ width: `${((index + 1) / total) * 100}%` }} />
           </div>
         </div>
       </div>
@@ -289,6 +198,7 @@ export default function Projects() {
           setOpen(n)
         }}
       />
+      <LivePreview project={live} onClose={() => setLive(null)} />
     </section>
   )
 }

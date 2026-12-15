@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, Copy, CornerDownLeft, Download, ExternalLink, FolderOpen, Hash, Search } from 'lucide-react'
+import { ArrowRight, Copy, Moon, Sparkles, CornerDownLeft, Download, ExternalLink, FolderOpen, Hash, Search } from 'lucide-react'
 import { downloadCV } from '../lib/cv'
+import { openAsk } from './AskPanel'
+import { toggleTheme } from '../lib/theme'
 import { profile } from '../data/profile'
 import { projects } from '../data/projects'
 import { useLenis } from './SmoothScroll'
@@ -47,6 +49,7 @@ export default function CommandPalette() {
       ['experience', 'Experience', 'The rolling timeline'],
       ['skills', 'Skills', 'Toolkit and stack'],
       ['projects', 'Projects', 'Selected work'],
+      ['github', 'GitHub activity', 'Live contribution graph'],
       ['contact', 'Contact', 'Send a message'],
       ['guestbook', 'Guestbook', 'Leave a word in the sky'],
     ].map(([id, label, hint]) => ({ id: `go-${id}`, group: 'Navigate', label: `Go to ${label}`, hint, icon: <Hash className="h-4 w-4" />, run: () => go(id) }))
@@ -75,6 +78,21 @@ export default function CommandPalette() {
     })
 
     const contact: Command[] = [
+      {
+        id: 'ask',
+        group: 'Contact',
+        label: 'Ask about Aroi (AI)',
+        hint: 'Answers from his CV and projects',
+        icon: <Sparkles className="h-4 w-4" />,
+        run: () => openAsk(),
+      },
+      {
+        id: 'theme',
+        group: 'Contact',
+        label: 'Toggle day / night theme',
+        icon: <Moon className="h-4 w-4" />,
+        run: () => toggleTheme(innerWidth / 2, innerHeight / 2),
+      },
       {
         id: 'download-cv',
         group: 'Contact',

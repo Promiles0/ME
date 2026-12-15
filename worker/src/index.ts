@@ -11,12 +11,17 @@
  * CORS is limited to ALLOWED_ORIGINS.
  */
 export { PresenceRoom } from './presence'
+import { admin, alert, getGithub, getStatus, postAsk, postTrack } from './extra'
 
 export interface Env {
   DB: D1Database
   PRESENCE: DurableObjectNamespace
   ALLOWED_ORIGINS: string
   TURNSTILE_SECRET?: string
+  ADMIN_TOKEN?: string
+  TELEGRAM_BOT_TOKEN?: string
+  TELEGRAM_CHAT_ID?: string
+  AI?: Ai
 }
 
 type ProjectRow = {
@@ -49,7 +54,7 @@ const cors = (origin: string | null): Record<string, string> =>
     ? {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
       }
@@ -92,7 +97,7 @@ async function getProjects(env: Env, origin: string | null): Promise<Response> {
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-async function postContact(req: Request, env: Env, origin: string | null): Promise<Response> {
+async function postContact(req: Request, env: Env, origin: string | null, ctx: ExecutionContext): Promise<Response> {
   // Browsers always send Origin on cross-site POSTs; refuse anything else.
   if (!origin) return json({ error: 'Origin not allowed' }, 403, null)
 
@@ -141,6 +146,7 @@ async function postContact(req: Request, env: Env, origin: string | null): Promi
     .bind(name, email, message, ipHash, (req.headers.get('User-Agent') ?? '').slice(0, 300))
     .run()
 
+  ctx.waitUntil(alert(env, `New portfolio message\nFrom: ${name} <${email}>\n\n${message}`))
   return json({ ok: true }, 201, origin)
 }
 
@@ -189,7 +195,7 @@ async function postGuestbook(req: Request, env: Env, origin: string | null): Pro
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url)
     const origin = allowedOrigin(req, env)
 
@@ -198,9 +204,14 @@ export default {
     try {
       if (url.pathname === '/health') return json({ ok: true }, 200, origin)
       if (url.pathname === '/projects' && req.method === 'GET') return await getProjects(env, origin)
-      if (url.pathname === '/contact' && req.method === 'POST') return await postContact(req, env, origin)
+      if (url.pathname === '/contact' && req.method === 'POST') return await postContact(req, env, origin, ctx)
       if (url.pathname === '/guestbook' && req.method === 'GET') return await getGuestbook(env, origin)
       if (url.pathname === '/guestbook' && req.method === 'POST') return await postGuestbook(req, env, origin)
+      if (url.pathname === '/status' && req.method === 'GET') return await getStatus(env, origin, json)
+      if (url.pathname === '/track' && req.method === 'POST') return await postTrack(req, env, origin, json)
+      if (url.pathname === '/ask' && req.method === 'POST') return await postAsk(req, env, origin, json)
+      if (url.pathname === '/github' && req.method === 'GET') return await getGithub(env, origin, json, ctx)
+      if (url.pathname.startsWith('/admin/')) return await admin(req, env, origin, json, url.pathname)
       if (url.pathname === '/presence') {
         if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Expected WebSocket' }, 426, origin)
         // WebSocket upgrades carry Origin too; only our sites may join the room.

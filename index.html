@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#a5a79b" />
+    <meta name="author" content="Iradukunda Aroi Serge" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <!-- Apply the saved theme before paint so there is no flash -->
+    <script>try{var t=localStorage.getItem('aroi-theme');if(t==='night')document.documentElement.classList.add('night')}catch(e){}</script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <title>Iradukunda Aroi Serge — Web & Software Developer</title>
@@ -11,7 +15,7 @@
       name="description"
       content="Portfolio of Iradukunda Aroi Serge, a web and software developer in Kigali, Rwanda, building fast, full-stack products with React, TypeScript and Supabase."
     />
-    <link rel="canonical" href="https://aroi.me/" />
+    <link rel="canonical" href="https://aroi-me.onrender.com/" />
 
     <!-- Social preview -->
     <meta property="og:type" content="website" />
@@ -20,11 +24,17 @@
       property="og:description"
       content="Full-stack products built with React, TypeScript and Supabase. Based in Kigali, available worldwide."
     />
-    <meta property="og:image" content="/og-image.png" />
-    <meta property="og:url" content="https://aroi.me/" />
+    <meta property="og:image" content="https://aroi-me.onrender.com/og-image.png" />
+    <meta property="og:url" content="https://aroi-me.onrender.com/" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Iradukunda Aroi Serge, web and software developer" />
+    <meta property="og:site_name" content="Aroi" />
+    <meta property="og:locale" content="en_GB" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:description" content="Full-stack products built with React, TypeScript and Supabase. Based in Kigali, available worldwide." />
     <meta name="twitter:title" content="Iradukunda Aroi Serge — Web & Software Developer" />
-    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image" content="https://aroi-me.onrender.com/og-image.png" />
 
     <!-- Fonts are self-hosted (public/fonts) so nothing is fetched from third parties -->
     <link rel="preload" href="/fonts/BebasNeue-Regular.ttf" as="font" type="font/ttf" crossorigin />
@@ -33,12 +43,25 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "Person",
-        "name": "Iradukunda Aroi Serge",
-        "jobTitle": "Web & Software Developer",
-        "address": { "@type": "PostalAddress", "addressLocality": "Kigali", "addressCountry": "RW" },
-        "email": "mailto:serge@todo.rw",
-        "sameAs": ["https://github.com/Promiles0"]
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://aroi-me.onrender.com/#person",
+            "name": "Iradukunda Aroi Serge",
+            "alternateName": "Aroi",
+            "jobTitle": "Web & Software Developer",
+            "url": "https://aroi-me.onrender.com/",
+            "image": "https://aroi-me.onrender.com/og-image.png",
+            "email": "mailto:serge@todo.rw",
+            "address": { "@type": "PostalAddress", "addressLocality": "Kigali", "addressCountry": "RW" },
+            "worksFor": { "@type": "Organization", "name": "Alpha Computer" },
+            "alumniOf": [{ "@type": "EducationalOrganization", "name": "Saint Joseph Institute" }, { "@type": "EducationalOrganization", "name": "APAER Rusororo Institute" }],
+            "knowsLanguage": ["en", "de", "rw"],
+            "knowsAbout": ["React", "TypeScript", "JavaScript", "Supabase", "PostgreSQL", "Cloudflare Workers", "Tailwind CSS", "Web development"],
+            "sameAs": ["https://github.com/Promiles0"]
+          },
+          { "@type": "WebSite", "@id": "https://aroi-me.onrender.com/#site", "url": "https://aroi-me.onrender.com/", "name": "Aroi, web and software developer", "author": { "@id": "https://aroi-me.onrender.com/#person" } }
+        ]
       }
     </script>
   </head>
